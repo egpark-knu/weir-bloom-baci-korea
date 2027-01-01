@@ -24,14 +24,19 @@ BUFFER_KM = 5.0
 
 def load_weirs():
     """Load weir inventory and create GeoDataFrame."""
-    with open(INVENTORY_PATH) as f:
+    with open(INVENTORY_PATH, encoding="utf-8") as f:
         data = json.load(f)
 
-    weirs = data["weirs"]
+    if isinstance(data, list):
+        weirs = data
+        points = [Point(w["lon"], w["lat"]) for w in weirs]
+    else:
+        weirs = data["weirs"]
+        points = [Point(w["coordinates"]["longitude"], w["coordinates"]["latitude"])
+                  for w in weirs]
     gdf = gpd.GeoDataFrame(
         weirs,
-        geometry=[Point(w["coordinates"]["longitude"], w["coordinates"]["latitude"])
-                  for w in weirs],
+        geometry=points,
         crs="EPSG:4326"
     )
     # Project to UTM 52N (Korea)
@@ -212,7 +217,7 @@ def main():
 
     # Merge results
     print("\n7. Merging results...")
-    weir_names = [w["name_kr"] for w in json.load(open(INVENTORY_PATH))["weirs"]]
+    weir_names = weirs["name_kr"].tolist()
     summary = pd.DataFrame({"weir": weir_names})
 
     for df in [gw_df, river_df, geo_df, soil_df]:
